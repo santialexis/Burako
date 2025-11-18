@@ -1,4 +1,4 @@
-package Burako;
+package Burako.Modelo;
 
 public enum Color {
     Amarillo,Azul,Rojo, Negro,NINGUNO;

@@ -1,4 +1,4 @@
-package Burako;
+package Burako.Modelo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,13 +43,7 @@ public class Mesa {
         return pozo.isEmpty();
     }
 
-    public void mostrarPozo(){
-        if(pozo.isEmpty()){
-            System.out.println("El pozo esta vacio...");
-        } else {
-            for(Ficha f : pozo){
-                System.out.print("[" + f.toString() + "]");
-            }
-        }
+    public List<Ficha> getPozo(){
+        return pozo;
     }
 }

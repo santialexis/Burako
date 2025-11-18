@@ -1,4 +1,4 @@
-package Burako;
+package Burako.Modelo;
 
 import java.util.ArrayList;
 import java.util.Comparator;

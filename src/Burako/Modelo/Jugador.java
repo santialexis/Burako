@@ -1,9 +1,7 @@
-package Burako;
+package Burako.Modelo;
 
 import java.util.*;
-
-import static Burako.Partida.continuar;
-import static Burako.Reglas.*;
+import static Burako.Modelo.Reglas.*;
 
 public class Jugador {
     private final String nombre;
@@ -180,50 +178,6 @@ public class Jugador {
         tomoMuerto = true;
         atril.addAll(muerto);
         muerto.clear();
-    }
-
-    public void mostrarAtril(){
-        Map<Color,List<Ficha>> gruposFichas = new LinkedHashMap<>();
-        for(Color c : Color.values()){
-            gruposFichas.put(c, new ArrayList<>());
-        }
-
-        for(Ficha f : atril){
-            gruposFichas.get(f.getColor()).add(f);
-        }
-
-        for(List<Ficha> grupo : gruposFichas.values()){
-            grupo.sort(Comparator.comparingInt(Ficha::getNumero));
-        }
-
-        for(Color c : Color.values()){
-            List<Ficha> grupo = gruposFichas.get(c);
-            if(!grupo.isEmpty()){
-                System.out.print(c.emoji() + " ");
-                for(Ficha f : grupo){
-                    System.out.print("[" + f.toString() + "]");
-                }
-                System.out.println();
-            }
-        }
-    }
-
-    public void mostrarJugadas(){
-        for(int j=0; j < jugadasEnMesa.size(); j++){
-            System.out.println((j+1) + "º jugada:");
-            Jugada jugada = jugadasEnMesa.get(j);
-            for(Ficha f : jugada.getFichas()){
-                System.out.print(" [" + f.toString() + "]");
-            }
-            if(jugada.esCanasta()){
-                if(esCanastaPura(jugada)){
-                    System.out.print(" (Canasta pura)");
-                } else {
-                    System.out.print(" (Canasta impura)");
-                }
-            }
-            System.out.println();
-        }
     }
 
     //SETTERS

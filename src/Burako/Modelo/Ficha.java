@@ -1,4 +1,4 @@
-package Burako;
+package Burako.Modelo;
 
 public class Ficha {
     private final int numero;
