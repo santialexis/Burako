@@ -1,12 +1,17 @@
 package Burako.Modelo;
 
+import java.util.Objects;
+
 public class Ficha {
+    private static int ID = 1;
+    private final int id;
     private final int numero;
     private final Color color;
     private final int puntos;
     private final boolean comodin;
 
     public Ficha(int numero, Color color){
+        this.id = ID++;
         this.numero = numero;
         this.color = color;
         this.puntos = puntosFicha();
@@ -14,16 +19,16 @@ public class Ficha {
     }
 
     private int puntosFicha(){
-        int pts = 0;
-        if(numero == 0){ pts = 50; }
-        else if(numero == 1){ pts = 15; }
-        else if(numero == 2){ pts = 20; }
-        else if(numero >= 3 && numero <= 7){ pts = 5; }
-        else if(numero >= 8 && numero <= 13){ pts = 10; }
-        return pts;
+        if(numero == 0) {return 50;}
+        if(numero == 1) {return 15;}
+        if(numero == 2) {return 20;}
+        if(numero >= 8) {return 10;}
+        return 5;
     }
 
     //GETTERS
+    public int getId(){ return id; }
+
     public int getNumero(){ return numero; }
 
     public Color getColor(){ return color; }
@@ -35,10 +40,22 @@ public class Ficha {
     @Override
     public String toString(){
         if(numero == 0){
-            return "Comodin";
+            return "[Comodin]";
         }
         else{
-            return numero + " " + color;
+            return "[" + numero + " " + color + "]";
         }
+    }
+
+    @Override
+    public boolean equals(Object o){
+        if(this == o) {return true;}
+        if(!(o instanceof Ficha f)) {return false;}
+        return id == f.id;
+    }
+
+    @Override
+    public int hashCode(){
+        return Objects.hash(id);
     }
 }

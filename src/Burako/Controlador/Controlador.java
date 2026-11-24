@@ -1,90 +1,96 @@
 package Burako.Controlador;
 
 import Burako.Modelo.*;
-import Burako.Observer.Evento;
-import Burako.Observer.Observador;
-import Burako.Vista.VistaConsola;
+import Burako.Observer.IObservable;
+import Burako.Observer.IObservador;
+import Burako.Vista.IVista;
+
+import java.util.ArrayList;
 import java.util.List;
 
-public class Controlador implements Observador {
-    private Partida partida;
-    private VistaConsola vista;
+public class Controlador implements IObservador {
+    private final Partida partida;
+    private IVista vista;
+    private final List<IJugador> jugadores;
 
-    public Controlador(Partida partida, VistaConsola vista){
+    public Controlador(Partida partida){
         this.partida = partida;
-        this.vista = vista;
         this.partida.agregarObservador(this);
+        this.jugadores = new ArrayList<>();
     }
 
-    public void iniciar(){
-        int opcion = vista.pedirOpcion();
-        while(opcion != 2 && opcion != 4){
-            vista.mostrarMensaje("Opcion invalida -> ");
-            opcion = vista.pedirOpcion();
-        }
+    public void conectarJugador(String nombre){
+        this.jugadores.add(this.partida.conectarJugador(nombre));
+    }
+
+    public void comenzarJuego(){
+        this.partida.iniciarPartida();
+    }
+
+    public void robarDePila(){
+        int idActualTurno = partida.getJugadorDeTurno().getId();
+        partida.robarDePila(idActualTurno);
+    }
+
+    public void tomarPozo(){
+        int idActualTurno = partida.getJugadorDeTurno().getId();
+        partida.tomarPozo(idActualTurno);
+    }
+
+    public void bajarJugada(List<Ficha> jugada, boolean esEscalera){
+        int idActualTurno = partida.getJugadorDeTurno().getId();
+        partida.bajarJugada(idActualTurno,jugada,esEscalera);
+    }
+
+    public void agregarFichaAJugada(int indiceJugada, Ficha ficha){
+        int idActualTurno = partida.getJugadorDeTurno().getId();
+        partida.agregarFichaAJugada(idActualTurno,indiceJugada,ficha);
+    }
+
+    public void tirarFicha(Ficha ficha){
+        int idActualTurno = partida.getJugadorDeTurno().getId();
+        partida.tirarFicha(idActualTurno,ficha);
     }
 
     @Override
-    public void actualizar(Evento e, Object... obj) {
+    public void actualizar(IObservable obs, Object evento){
+        Evento e = (Evento) evento;
+
+        IJugador jugadorDeTurno = partida.getJugadorDeTurno();
+        int cantidadFichasPila = partida.cantidadDeFichasEnPila();
+        List<Ficha> pozo = partida.getPozo();
+
         switch (e){
-            case TIRO_DADO:
-                vista.mostrarMensaje("El jugador " + ((Jugador) obj[0]).getNombre() + " saco un " + (int) obj[1]);
+            case COMIENZA_RONDA,CAMBIO_TURNO:
+                vista.mostrarMesa(jugadorDeTurno,cantidadFichasPila,pozo,jugadores);
                 break;
 
-            case COMIENZA_PARTIDA:
-                System.out.println("\n-> Comienza " + ((Jugador) obj[0]).getNombre() + " <-");
-                vista.continuar();
-                break;
-
-            case MESA_SIN_FICHAS:
-                vista.mostrarMensaje("\n==== No quedan mas fichas en la mesa!!! ====\n");
-                break;
-
-            case INICIA_TURNO:
-                vista.menuIniciarTurno((Jugador) obj[0], (Mesa) obj[1]);
-                int opcion = vista.pedirOpcionValida(1,2);
-                partida.recogerFichas(opcion,(Jugador) obj[0]);
-
-                vista.mostrarOpcionesJuego();
-                opcion = vista.pedirOpcionValida(1,4);
-                partida.jugarTurno(opcion,(Jugador) obj[0]);
-                break;
-
-            case FICHA_TOMADA:
-                vista.mostrarMensaje("Se levanto un " + (Ficha) obj[0]);
-                vista.continuar();
-                vista.limpiar();
-                break;
-
-            case PRIMER_TURNO:
-                vista.mostrarMensaje("Descartar y recoger otra? (1: Si / 2: No) -> ");
-                int op = vista.pedirOpcionValida(1,2);
-                if(op == 1){
-                    partida.usarPrimerTurno((Jugador) obj[0], (Ficha) obj[1]);
+            case CAMBIO_ESTADO_TURNO,CAMBIO_MESA:
+                vista.mostrarMesa(jugadorDeTurno,cantidadFichasPila,pozo,jugadores);
+                if(partida.getFaseTurno() == FaseTurno.JUGAR){
+                    vista.mostrarOpcionesDeJuego();
                 }
                 break;
 
-            case POZO_TOMADO:
-                vista.mostrarMensaje("Se ha tomado el pozo!");
-                vista.continuar();
-                vista.limpiar();
+            case RONDA_TERMINADA:
+                vista.mostrarMensaje("\n=== FIN DE LA RONDA: " + partida.getUltimoMensaje() + " ===");
                 break;
-
-            case POZO_VACIO:
-                vista.mostrarMensaje("\n-> El pozo no tiene fichas para levantar! <-");
-                break;
-
-            case CAMBIO_ATRIL:
-                vista.mostrarMensaje("\nATRIL:");
-                vista.mostrarAtril((Jugador) obj[0]);
-                break;
-
-            case JUGADA_BAJADA:
-
 
             case PARTIDA_TERMINADA:
-                vista.mostrarPuntajes((List<Jugador>) obj[0]);
-                break;
+                vista.mostrarMesa(jugadorDeTurno,cantidadFichasPila,pozo,jugadores);
+                vista.mostrarMensaje("\n=== FIN DE LA PARTIDA: " + partida.getUltimoMensaje() + " ===");
         }
+    }
+
+    public FaseTurno getFaseTurno(){
+        return partida.getFaseTurno();
+    }
+
+    public List<Ficha> getFichasDeAtrilActual(){
+        return partida.getJugadorDeTurno().getAtril().getFichasAtril();
+    }
+
+    public void setVista(IVista vista) {
+        this.vista = vista;
     }
 }
