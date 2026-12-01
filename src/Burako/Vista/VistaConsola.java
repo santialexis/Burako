@@ -126,8 +126,8 @@ public class VistaConsola implements IVista{
     }
 
     private void pedirFichasParaBajar(){
-        int tipoJugada = pedirInt("Tipo de jugada: 1. Escalera | 2. Pierna | 0. Salir");
-        if(tipoJugada == 0){ //seleccionar el tipo de jugada
+        Integer tipoJugada = pedirInt("Tipo de jugada: 1. Escalera | 2. Pierna | 0. Salir");
+        if(tipoJugada == null || tipoJugada == 0){ //seleccionar el tipo de jugada
             return;
         }
 
