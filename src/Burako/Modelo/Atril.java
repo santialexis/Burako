@@ -17,13 +17,6 @@ public class Atril {
         ordenarAtril();
     }
 
-    public Ficha buscarFicha(int numero, Color color){
-        return fichasAtril.stream()
-                .filter(f -> f.getNumero() == numero && f.getColor() == color)
-                .findFirst()
-                .orElse(null);
-    }
-
     public boolean fichaEstaEnAtril(Ficha ficha){
         return fichasAtril.contains(ficha);
     }

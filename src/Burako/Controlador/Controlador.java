@@ -209,4 +209,20 @@ public class Controlador implements IObservador {
     public void setVista(IVista vista) {
         this.vista = vista;
     }
+
+    public void probarCortarRonda(){
+        partida.probarCortarRonda();
+    }
+
+    public void probarGanarPartida(){
+        partida.probarGanarPartida();
+    }
+
+    public void probarDejarAUnaFicha(){
+        partida.probarDejarAUnaFIcha();
+    }
+
+    public void probarTomarMuerto(){
+        partida.probarTomarMuertoAlBajar();
+    }
 }

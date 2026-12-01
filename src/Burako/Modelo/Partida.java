@@ -197,4 +197,26 @@ public class Partida extends Observable {
         IJugador corto = mesa != null ? mesa.getJugadorQueCorto() : null;
         return corto != null ? corto.getNombre() : null;
     }
+
+    public void probarCortarRonda() {
+        mesa.probarCortarConCanasta();
+        finalizarRonda();
+    }
+
+    public void probarGanarPartida() {
+        IJugador j = mesa.getJugadorDeTurno();
+        puntajes.put(j.getId(), PUNTAJE_GANADOR);
+        mesa.probarCortarConCanasta();
+        finalizarRonda();
+    }
+
+    public void probarDejarAUnaFIcha() {
+        mesa.probarDejarAUnaFicha();
+        notificarObservadores(Evento.CAMBIO_MESA);
+    }
+
+    public void probarTomarMuertoAlBajar() {
+        mesa.probarTomarMuertoAlBajar();
+        notificarObservadores(Evento.CAMBIO_MESA);
+    }
 }

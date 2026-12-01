@@ -103,6 +103,10 @@ public class VistaConsola implements IVista{
         System.out.println("1. Bajar nueva jugada");
         System.out.println("2. Agregar ficha a jugada en mesa");
         System.out.println("3. Tirar ficha (terminar turno)");
+        System.out.println("4. Probar cortar la ronda");
+        System.out.println("5. Probar ganar la partida");
+        System.out.println("6. Probar dejar jugador con una ficha");
+        System.out.println("7. Probar toma de muerto");
     }
 
     private void procesarFaseJugar(String opcion){
@@ -117,6 +121,22 @@ public class VistaConsola implements IVista{
 
             case "3":
                 pedirFichaParaTirar();
+                break;
+
+            case "4":
+                controlador.probarCortarRonda();
+                break;
+
+            case "5":
+                controlador.probarGanarPartida();
+                break;
+
+            case "6":
+                controlador.probarDejarAUnaFicha();
+                break;
+
+            case "7":
+                controlador.probarTomarMuerto();
                 break;
 
             default:

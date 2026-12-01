@@ -251,10 +251,6 @@ public class Mesa {
         return new ArrayList<>(pozo);
     }
 
-    public List<IJugador> getJugadores(){
-        return new ArrayList<>(jugadores);
-    }
-
     public IJugador getJugadorDeTurno(){
         return turno.getJugadorTurno();
     }
@@ -265,5 +261,42 @@ public class Mesa {
 
     public FaseTurno getFaseTurno(){
         return turno.getFaseTurno();
+    }
+
+    public void probarCortarConCanasta(){
+        IJugador j = turno.getJugadorTurno();
+        j.getAtril().vaciarAtril();
+        j.getMuerto().limpiarMuerto();
+
+        if (!jugadorHizoCanasta(j.getId())) {
+            List<Ficha> canasta = new ArrayList<>();
+            for (int num = 1; num <= 7; num++) {
+                canasta.add(new Ficha(num, Color.ROJO));
+            }
+            jugadasEnMesa.get(j.getId()).add(new Escalera(canasta));
+        }
+    }
+
+    public void probarDejarAUnaFicha() {
+        IJugador j = turno.getJugadorTurno();
+        j.getAtril().vaciarAtril();
+        j.getMuerto().limpiarMuerto();
+
+        if (!jugadorHizoCanasta(j.getId())) {
+            List<Ficha> canasta = new ArrayList<>();
+            for (int num = 1; num <= 7; num++) {
+                canasta.add(new Ficha(num, Color.AZUL));
+            }
+            jugadasEnMesa.get(j.getId()).add(new Escalera(canasta));
+        }
+        j.getAtril().agregarFicha(new Ficha(1, Color.ROJO));
+    }
+
+    public void probarTomarMuertoAlBajar() {
+        IJugador j = turno.getJugadorTurno();
+        j.getAtril().vaciarAtril();
+        j.getAtril().agregarFicha(new Ficha(3, Color.AMARILLO));
+        j.getAtril().agregarFicha(new Ficha(4, Color.AMARILLO));
+        j.getAtril().agregarFicha(new Ficha(5, Color.AMARILLO));
     }
 }
