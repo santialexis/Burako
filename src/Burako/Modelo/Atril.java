@@ -9,10 +9,12 @@ public class Atril {
 
     public void agregarFicha(Ficha f){
         fichasAtril.add(f);
+        ordenarAtril();
     }
 
     public void agregarVariasFichas(List<Ficha> fichas){
         fichasAtril.addAll(fichas);
+        ordenarAtril();
     }
 
     public Ficha buscarFicha(int numero, Color color){

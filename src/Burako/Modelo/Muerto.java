@@ -18,6 +18,12 @@ public class Muerto {
         fichasMuerto.clear();
     }
 
+    public List<Ficha> tomarFichas(){
+        List<Ficha> fichas = new ArrayList<>(fichasMuerto);
+        fichasMuerto.clear();
+        return fichas;
+    }
+
     public boolean muertoFueTomado(){
         return fichasMuerto.isEmpty();
     }

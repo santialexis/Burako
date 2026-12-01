@@ -6,87 +6,197 @@ import Burako.Observer.IObservador;
 import Burako.Vista.IVista;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class Controlador implements IObservador {
     private final Partida partida;
     private IVista vista;
-    private final List<IJugador> jugadores;
 
-    public Controlador(Partida partida){
+    public Controlador(Partida partida) {
         this.partida = partida;
         this.partida.agregarObservador(this);
-        this.jugadores = new ArrayList<>();
     }
 
-    public void conectarJugador(String nombre){
-        this.jugadores.add(this.partida.conectarJugador(nombre));
+    public void conectarJugador(String nombre) {
+        this.partida.conectarJugador(nombre);
     }
 
-    public void comenzarJuego(){
+    public void comenzarJuego() {
         this.partida.iniciarPartida();
     }
 
-    public void robarDePila(){
-        int idActualTurno = partida.getJugadorDeTurno().getId();
-        partida.robarDePila(idActualTurno);
+    public void usarPrimerTurno(){
+        partida.usarPrimerTurno(partida.getJugadorDeTurno().getId());
     }
 
-    public void tomarPozo(){
+    public void descartarPrimerTurno(){
+        partida.descartarPrimerTurno();
+    }
+
+    public void robarDePila() {
+        int idJugadorDeTurno = partida.getJugadorDeTurno().getId();
+        partida.robarDePila(idJugadorDeTurno);
+    }
+
+    public void tomarPozo() {
         int idActualTurno = partida.getJugadorDeTurno().getId();
         partida.tomarPozo(idActualTurno);
     }
 
-    public void bajarJugada(List<Ficha> jugada, boolean esEscalera){
+    public void bajarJugada(List<Ficha> jugada, boolean esEscalera) {
         int idActualTurno = partida.getJugadorDeTurno().getId();
-        partida.bajarJugada(idActualTurno,jugada,esEscalera);
+        partida.bajarJugada(idActualTurno, jugada, esEscalera);
     }
 
-    public void agregarFichaAJugada(int indiceJugada, Ficha ficha){
-        int idActualTurno = partida.getJugadorDeTurno().getId();
-        partida.agregarFichaAJugada(idActualTurno,indiceJugada,ficha);
+    public void bajarJugadaPorIndices(List<Integer> indices, boolean esEscalera) {
+        if (!partidaEnCurso()) {
+            return;
+        }
+
+        if(indices.size() < 3){
+            vista.mostrarError("La jugada debe tener 3 ficha como minimo!");
+            return;
+        }
+
+        List<Ficha> fichasAtril = getFichasDeAtrilActual(); //fichas del atril
+        List<Ficha> fichasValidas = new ArrayList<>(); //fichas validadas
+        Set<Integer> indicesUsados = new HashSet<>(); //indices ya seleccionados
+
+        for (int idx : indices) {
+            if (idx < 1 || idx > fichasAtril.size()) { //validar indice fuera de rango
+                vista.mostrarError("Indice de ficha fuera de rango: " + idx);
+                return;
+            }
+            if (!indicesUsados.add(idx)) { //validar indices repetidos
+                vista.mostrarError("Indice repetido: " + idx);
+                return;
+            }
+            fichasValidas.add(fichasAtril.get(idx - 1));
+        }
+        bajarJugada(fichasValidas, esEscalera);
     }
 
-    public void tirarFicha(Ficha ficha){
+    public void agregarFichaAJugada(int indiceJugada, Ficha ficha) {
         int idActualTurno = partida.getJugadorDeTurno().getId();
-        partida.tirarFicha(idActualTurno,ficha);
+        partida.agregarFichaAJugada(idActualTurno, indiceJugada, ficha);
+    }
+
+    public void agregarFichaAJugadaPorIndice(int indiceJugada, int indiceFicha) {
+        List<Jugada> jugadas = partida.solicitarJugadasEnMesa(partida.getJugadorDeTurno().getId());
+        if (indiceJugada < 1 || indiceJugada > jugadas.size()) { //validar indice de jugada
+            vista.mostrarError("Indice de jugada fuera de rango!");
+            return;
+        }
+
+        List<Ficha> atril = getFichasDeAtrilActual();
+        if (indiceFicha < 1 || indiceFicha > atril.size()) { //validar indice de ficha
+            vista.mostrarError("Indice de ficha fuera de rango!");
+            return;
+        }
+        agregarFichaAJugada(indiceJugada - 1, atril.get(indiceFicha - 1));
+    }
+
+    public void tirarFicha(Ficha ficha) {
+        int idJugadorDeTurno = partida.getJugadorDeTurno().getId();
+        partida.tirarFicha(idJugadorDeTurno, ficha);
+    }
+
+    public void tirarFichaPorIndice(int indiceFicha) {
+        if (!partidaEnCurso()) {
+            return;
+        }
+        List<Ficha> atril = getFichasDeAtrilActual();
+        if (indiceFicha < 1 || indiceFicha > atril.size()) {
+            vista.mostrarError("Indice invalido!");
+            return;
+        }
+        tirarFicha(atril.get(indiceFicha - 1));
+    }
+
+    private boolean partidaEnCurso() {
+        if (!partida.isEnCurso()) {
+            if (vista != null) {
+                vista.mostrarError("La partida no esta en curso.");
+            }
+            return false;
+        }
+        return true;
+    }
+
+    private void actualizarMesa() {
+        vista.mostrarMesa(
+                partida.getJugadorDeTurno(),
+                partida.getCantidadDeFichasPila(),
+                partida.getPozo(),
+                partida.getJugadores());
+    }
+
+    private void mostrarPuntajes() {
+
+    }
+
+    public List<Jugada> solicitarJugadasEnMesa(int idJugador){
+        return partida.solicitarJugadasEnMesa(idJugador);
+    }
+
+    public int solicitarIdJugadorDeTurno(){
+        return partida.getJugadorDeTurno().getId();
     }
 
     @Override
-    public void actualizar(IObservable obs, Object evento){
+    public void actualizar(IObservable obs, Object evento) {
         Evento e = (Evento) evento;
 
-        IJugador jugadorDeTurno = partida.getJugadorDeTurno();
-        int cantidadFichasPila = partida.cantidadDeFichasEnPila();
-        List<Ficha> pozo = partida.getPozo();
-
-        switch (e){
-            case COMIENZA_RONDA,CAMBIO_TURNO:
-                vista.mostrarMesa(jugadorDeTurno,cantidadFichasPila,pozo,jugadores);
+        switch (e) {
+            case COMENZO_RONDA:
+                vista.mostrarMensaje("=== ¡Comenzo la ronda! ===");
+                actualizarMesa();
                 break;
 
-            case CAMBIO_ESTADO_TURNO,CAMBIO_MESA:
-                vista.mostrarMesa(jugadorDeTurno,cantidadFichasPila,pozo,jugadores);
-                if(partida.getFaseTurno() == FaseTurno.JUGAR){
-                    vista.mostrarOpcionesDeJuego();
-                }
+            case PRIMER_TURNO:
+                vista.mostrarYProcesarOpcionesPrimerTurno();
+                break;
+
+            case CAMBIO_MESA, CAMBIO_TURNO:
+                actualizarMesa();
+                break;
+
+            case PILA_ESTA_VACIA:
+                vista.mostrarError("No hay mas fichas en la pila!");
+                break;
+
+            case POZO_ESTA_VACIO:
+                vista.mostrarError("El pozo esta vacio!");
+                break;
+
+            case JUGADA_INVALIDA:
+                vista.mostrarError("Jugada Invalida!");
+                break;
+
+            case TURNO_INVALIDO:
+                vista.mostrarError("No es tu turno!");
                 break;
 
             case RONDA_TERMINADA:
-                vista.mostrarMensaje("\n=== FIN DE LA RONDA: " + partida.getUltimoMensaje() + " ===");
+                //vista.mostrarFinDeRonda();
+                mostrarPuntajes();
                 break;
 
             case PARTIDA_TERMINADA:
-                vista.mostrarMesa(jugadorDeTurno,cantidadFichasPila,pozo,jugadores);
-                vista.mostrarMensaje("\n=== FIN DE LA PARTIDA: " + partida.getUltimoMensaje() + " ===");
+                //vista.mostrarFinDePartida();
+                mostrarPuntajes();
+                vista.detenerVista();
+                break;
         }
     }
 
-    public FaseTurno getFaseTurno(){
-        return partida.getFaseTurno();
+    public boolean esFaseRobo() {
+        return partida.getFaseTurno() == FaseTurno.ROBAR;
     }
 
-    public List<Ficha> getFichasDeAtrilActual(){
+    public List<Ficha> getFichasDeAtrilActual() {
         return partida.getJugadorDeTurno().getAtril().getFichasAtril();
     }
 

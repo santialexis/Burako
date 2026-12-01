@@ -12,22 +12,12 @@ public class GestorTurnos {
     public GestorTurnos(List<IJugador> jugadores){
         this.jugadores = jugadores;
         indiceTurnoActual = turnoInicial(jugadores);
+        this.faseTurno = FaseTurno.ROBAR;
         esPrimerTurno = true;
     }
 
     private int turnoInicial(List<IJugador> jugadores){
-        Random rand = new Random();
-        int mayorNumero = 0;
-        int indiceJugadorInicial = 0;
-
-        for(int i=0; i < jugadores.size(); i++){
-            int dado = rand.nextInt(1,7);
-            if(dado > mayorNumero){
-                mayorNumero = dado;
-                indiceJugadorInicial = i;
-            }
-        }
-        return indiceJugadorInicial;
+        return new Random().nextInt(jugadores.size());
     }
 
     public IJugador getJugadorTurno(){
@@ -42,16 +32,16 @@ public class GestorTurnos {
         return esPrimerTurno;
     }
 
-    public void pasarAFaseJuego(){
-        this.faseTurno = FaseTurno.JUGAR;
+    public void pasoPrimerTurno(){
+        esPrimerTurno = false;
     }
 
-    public void setPrimerTurno(boolean esPrimerTurno){
-        this.esPrimerTurno = esPrimerTurno;
+    public void pasarAFaseJuego(){
+        faseTurno = FaseTurno.JUGAR;
     }
 
     public void siguienteTurno(){
-        this.indiceTurnoActual = (this.indiceTurnoActual + 1) % jugadores.size();
-        this.faseTurno = FaseTurno.ROBAR;
+        indiceTurnoActual = (indiceTurnoActual + 1) % jugadores.size();
+        faseTurno = FaseTurno.ROBAR;
     }
 }

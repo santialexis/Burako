@@ -1,18 +1,19 @@
 package Burako.Modelo;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Stack;
+import java.util.*;
 
 public class Mesa {
     private final List<IJugador> jugadores;
+    private final Map<Integer, List<Jugada>> jugadasEnMesa;
     private final GestorTurnos turno;
     private final Stack<Ficha> pila;
     private final List<Ficha> pozo;
+    private Ficha fichaPrimerTurno;
 
     public Mesa(List<IJugador> jugadores, List<Ficha> fichasDeJuego){
         this.jugadores = jugadores;
+        jugadasEnMesa = new HashMap<>();
+        cargarJugadores(jugadores);
         this.turno = new GestorTurnos(jugadores);
         this.pila = new Stack<>();
         this.pozo = new ArrayList<>();
@@ -21,6 +22,12 @@ public class Mesa {
         Collections.shuffle(fichasMezcladas);
         this.pila.addAll(fichasMezcladas);
         repartirFichas();
+    }
+
+    private void cargarJugadores(List<IJugador> js){
+        for (IJugador j : js){
+            jugadasEnMesa.put(j.getId(),new ArrayList<>());
+        }
     }
 
     private void repartirFichas(){
@@ -36,119 +43,196 @@ public class Mesa {
         }
     }
 
+    public void usarPrimerTurno(int idJugador){
+        tirarFicha(idJugador,fichaPrimerTurno);
+        robarDePila(idJugador);
+        fichaPrimerTurno = null;
+        turno.pasoPrimerTurno();
+    }
+
+    public void pasoPrimerTurno(){
+        fichaPrimerTurno = null;
+        turno.pasoPrimerTurno();
+    }
+
+    public boolean esPrimerTurno(){
+        return turno.getEsPrimerTurno();
+    }
+
     public Ficha robarDePila(int idJugador){
-        puedeRobar(idJugador);
-        if(pila.isEmpty()){
-            throw new IllegalStateException("No quedan fichas en la pila.");
+        if(pila.isEmpty() || !puedeRobar(idJugador)){
+            return null; //verificar que la pila tenga fichas y se pueda jugar
         }
+
         Ficha fichaTomada = pila.pop();
         turno.getJugadorTurno().getAtril().agregarFicha(fichaTomada);
+
+        if(turno.getEsPrimerTurno()){ //si es el primer turno, se guarda la ficha
+            fichaPrimerTurno = fichaTomada;
+        }
+
         turno.pasarAFaseJuego();
         return fichaTomada;
     }
 
-    public int robarPozo(int idJugador){
-        puedeRobar(idJugador);
-        if(pozo.isEmpty()){
-            throw new IllegalStateException("El pozo esta vacío, roba de la pila.");
+    public boolean robarPozo(int idJugador){
+        if(pozo.isEmpty() || !puedeRobar(idJugador)){
+            return false;
         }
-        int cantidadTomada = pozo.size();
         turno.getJugadorTurno().getAtril().agregarVariasFichas(pozo);
         pozo.clear();
         turno.pasarAFaseJuego();
-        return cantidadTomada;
+        return true;
     }
 
-    public void bajarJugada(int idJugador, List<Ficha> jugada, boolean esEscalera){
-        puedeJugar(idJugador);
-        IJugador jugadorDeTurno = turno.getJugadorTurno();
+    public boolean bajarJugada(int idJugador, List<Ficha> jugada, boolean esEscalera){
+        if(!puedeJugar(idJugador)){
+            return false; //validar turno y fase de juego
+        }
 
+        if(jugada == null || jugada.size() < 3){
+            return false;
+        }
+
+        IJugador jugadorDeTurno = turno.getJugadorTurno();
         if(!jugadorDeTurno.getAtril().fichasTodasEnAtril(jugada)){
-            throw new IllegalArgumentException("No estan todas las fichas de la jugada en el atril.");
+            return false; //validar que todas las fichas esten en el atril
         }
 
         Jugada nuevaJugada = esEscalera ? new Escalera(jugada) : new Pierna(jugada);
         if(!nuevaJugada.esJugadaValida()){
-            throw new IllegalArgumentException("La jugada no es valida.");
+            return false; //validar jugada
         }
 
-        jugadorDeTurno.getAtril().quitarVariasFichas(jugada);
-        jugadorDeTurno.agregarJugada(nuevaJugada);
+        boolean sonUltimasFichas = jugadorDeTurno.getAtril().getFichasAtril().size() == jugada.size();
+        if(sonUltimasFichas && //si son las ultimas fichas del atril
+                jugadorDeTurno.getMuerto().muertoFueTomado() && //no se tomo el muerto
+                !jugadorHizoCanasta(idJugador) && //no hizo canasta aun
+                !nuevaJugada.esJugadaCanasta()){ //y la jugada a bajar no es canasta
+            return false; //no se puede bajar
+        }
+
+        jugadorDeTurno.getAtril().quitarVariasFichas(jugada); //quitar las fichas del atril
+        jugadasEnMesa.get(idJugador).add(nuevaJugada); //agregar la jugada a la mesa
+        verificarYEntregarMuerto(jugadorDeTurno); //verificar si puede tomar el muerto
+        return true;
     }
 
-    public void agregarFichaAJugada(int idJugada, int indiceJugada, Ficha ficha){
-        puedeJugar(idJugada);
-        IJugador jugadorDeTurno = turno.getJugadorTurno();
+    public boolean agregarFichaAJugada(int idJugador, int indiceJugada, Ficha ficha){
+        if (!puedeJugar(idJugador)){
+            return false; //validar turno y fase de juego
+        }
 
+        IJugador jugadorDeTurno = turno.getJugadorTurno();
         if(!jugadorDeTurno.getAtril().fichaEstaEnAtril(ficha)){
-            throw new IllegalArgumentException("La ficha no se encuentra en el atril.");
+            return false; //validar que la ficha este en el atril
         }
 
-        List<Jugada> jugadas = jugadorDeTurno.getJugadasEnMesa();
-        if(indiceJugada < 0 || indiceJugada >= jugadas.size()){
-            throw new IllegalArgumentException("Numero de jugada invalido.");
+        List<Jugada> jugadas = jugadasEnMesa.get(idJugador);
+        if(ficha == null || indiceJugada < 0 || indiceJugada > jugadas.size()){
+            return false; //validar indice de jugada valido
         }
 
-        jugadas.get(indiceJugada).agregarFicha(ficha);
-        jugadorDeTurno.getAtril().quitarFicha(ficha);
+        Jugada j = jugadas.get(indiceJugada);
+
+        Jugada copia = j.esEscalera() ? new Escalera(j.getFichas()) : new Pierna(j.getFichas());
+        copia.agregarFicha(ficha); //copia para validar la modificacion
+
+        if(!copia.esJugadaValida()){
+            return false; //validar la copia ya modificada
+        }
+
+        boolean esUltimaFicha = jugadorDeTurno.getAtril().getFichasAtril().size() == 1;
+        if(esUltimaFicha && //si es la ultima ficha
+                jugadorDeTurno.getMuerto().muertoFueTomado() && //el muerto fue tomado
+                !jugadorHizoCanasta(idJugador) && //no se hizo canasta aun
+                !copia.esJugadaCanasta()){ //y la modificacion no forma una canasta
+            return false; //no se puede bajar la ficha
+        }
+
+        j.agregarFicha(ficha); //se agrega la ficha a la jugada original
+        jugadorDeTurno.getAtril().quitarFicha(ficha); //se quita la ficha del atril
+        verificarYEntregarMuerto(jugadorDeTurno); //verificar si puede tomar el muerto
+        return true;
     }
 
-    public void tirarFicha(int idJugador, Ficha ficha){
-        puedeJugar(idJugador);
-        IJugador jugadorDeTurno = turno.getJugadorTurno();
+    public boolean tirarFicha(int idJugador, Ficha ficha){
+        if(!puedeJugar(idJugador)){ //verificar turno
+            return false;
+        }
 
-        if(jugadorDeTurno.getAtril().fichaEstaEnAtril(ficha)){
-            throw new IllegalArgumentException("La ficha no se encuentra en el atril.");
+        IJugador jugadorDeTurno = turno.getJugadorTurno();
+        //verificar que esta la ficha
+        if(!jugadorDeTurno.getAtril().fichaEstaEnAtril(ficha)){
+            return false;
+        }
+
+        boolean esUltimaFicha = jugadorDeTurno.getAtril().getFichasAtril().size() == 1;
+        //verificar si puede tirar la ficha y quedarse sin fichas en el atril (toma muerto o corta)
+        if(esUltimaFicha && jugadorDeTurno.getMuerto().muertoFueTomado() && !jugadorHizoCanasta(idJugador)){
+            return false;
         }
 
         jugadorDeTurno.getAtril().quitarFicha(ficha);
         pozo.add(ficha);
+        verificarYEntregarMuerto(jugadorDeTurno);
+
+        if (!terminoLaRonda()){
+            if(turno.getEsPrimerTurno()){
+                turno.pasoPrimerTurno();
+            } else {
+                turno.siguienteTurno();
+            }
+        }
+
+        return true;
     }
 
-    public void puedeRobar(int idJugador){
-        if(turno.getJugadorTurno().getId() != idJugador){
-            throw new IllegalStateException("No es tu turno.");
-        }
-        if(turno.getFaseTurno() != FaseTurno.ROBAR){
-            throw new IllegalStateException("Ya robaste en este turno.");
+    private boolean jugadorHizoCanasta(int idJugador){
+        return jugadasEnMesa.get(idJugador).stream().anyMatch(Jugada::esJugadaCanasta);
+    }
+
+    private void verificarYEntregarMuerto(IJugador jugador){
+        if(jugador.getAtril().atrilEstaVacio() && !jugador.getMuerto().muertoFueTomado()){
+            jugador.getAtril().agregarVariasFichas(jugador.getMuerto().tomarFichas());
         }
     }
 
-    public void puedeJugar(int idJugador){
-        if(turno.getJugadorTurno().getId() != idJugador){
-            throw new IllegalStateException("No es tu turno.");
-        }
-        if(turno.getFaseTurno() != FaseTurno.JUGAR){
-            throw new IllegalStateException("Primero se deben robar fichas.");
-        }
+    public boolean puedeRobar(int idJugador){
+        return turno.getJugadorTurno().getId() == idJugador && turno.getFaseTurno() == FaseTurno.ROBAR;
     }
 
-    public void siguienteTurno(){
-        turno.siguienteTurno();
+    public boolean puedeJugar(int idJugador){
+        return turno.getJugadorTurno().getId() == idJugador && turno.getFaseTurno() == FaseTurno.JUGAR;
     }
 
     public int calcularPuntosDeRonda(IJugador jugador){
-        int puntosDeJugadas = jugador.getJugadasEnMesa().stream().mapToInt(Jugada::calcularPuntos).sum();
-        if(!jugador.hizoCanasta()){
+        int puntosDeJugadas = jugadasEnMesa.get(jugador.getId())
+                .stream()
+                .mapToInt(Jugada::calcularPuntos).sum();
+
+        if(!jugadorHizoCanasta(jugador.getId())){
             puntosDeJugadas = -puntosDeJugadas;
         }
+
         int puntosEnContraDeAtril = jugador.getAtril().calcularPuntos();
         int puntosDeMuerto = jugador.getMuerto().muertoFueTomado() ? 100 : -100;
-        int puntosDeCorte = jugador.getAtril().atrilEstaVacio() ? 100 : 0;
+        int puntosDeCorte = (jugador.getAtril().atrilEstaVacio() && jugador.getMuerto().muertoFueTomado()) ? 100 : 0;
+
         return puntosDeJugadas + puntosDeCorte + puntosDeMuerto - puntosEnContraDeAtril;
     }
 
-    public boolean alguienTerminoLaRonda(){
-        boolean alguienCorto = jugadores.stream().anyMatch(j -> j.getAtril().atrilEstaVacio());
-        return alguienCorto || (pila.isEmpty() && pozo.isEmpty());
+    public boolean terminoLaRonda(){
+        boolean alguienCorto = jugadores.stream().anyMatch(
+                j -> j.getAtril().atrilEstaVacio() &&
+                        j.getMuerto().muertoFueTomado() &&
+                        jugadorHizoCanasta(j.getId()));
+        //termina la ronda si alguien corto o si la pila no tiene mas fichas
+        return alguienCorto || pila.isEmpty();
     }
 
-    public IJugador getJugadorDeTurno(){
-        return turno.getJugadorTurno();
-    }
-
-    public FaseTurno getFaseTurno(){
-        return turno.getFaseTurno();
+    public boolean pilaEstaVacia(){
+        return pila.isEmpty();
     }
 
     public int getCantidadDeFichasPila(){
@@ -157,5 +241,21 @@ public class Mesa {
 
     public List<Ficha> getPozo(){
         return new ArrayList<>(pozo);
+    }
+
+    public List<IJugador> getJugadores(){
+        return new ArrayList<>(jugadores);
+    }
+
+    public IJugador getJugadorDeTurno(){
+        return turno.getJugadorTurno();
+    }
+
+    public List<Jugada> getJugadasEnMesaDeJugador(int idJugador){
+        return new ArrayList<>(jugadasEnMesa.get(idJugador));
+    }
+
+    public FaseTurno getFaseTurno(){
+        return turno.getFaseTurno();
     }
 }

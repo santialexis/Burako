@@ -5,18 +5,18 @@ import Burako.Observer.Observable;
 import java.util.*;
 
 public class Partida extends Observable {
-    private final HashMap<Integer, IJugador> jugadores;
+    private final Map<Integer, IJugador> jugadores;
+    private final Map<Integer, Integer> puntajes;
     private final List<Ficha> fichasDelJuego;
     private Mesa mesa;
     private boolean enCurso;
-    private String ultimoMensaje = "";
-    private final int PUNTAJE_GANADOR = 3000;
+    private final int PUNTAJE_GANADOR = 2000;
 
-    //================= CONSTRUCTOR ===================
     public Partida(){
-        this.jugadores = new HashMap<>();
-        this.fichasDelJuego = crearFichasDelJuego();
-        this.enCurso = false;
+        jugadores = new HashMap<>();
+        puntajes = new HashMap<>();
+        fichasDelJuego = crearFichasDelJuego();
+        enCurso = false;
     }
 
     private List<Ficha> crearFichasDelJuego() {
@@ -33,102 +33,150 @@ public class Partida extends Observable {
         }
         return fichasJuego;
     }
-    //=================================================
-    /* METODOS DE PARTIDA */
-    public IJugador conectarJugador(String nombre){
+
+    public void conectarJugador(String nombre){
         IJugador j = new Jugador(nombre);
-        this.jugadores.put(j.getId(),j);
-        return j;
+        jugadores.put(j.getId(),j);
+        puntajes.put(j.getId(),0);
     }
 
     public void iniciarPartida(){
-        if (jugadores.size() < 2) {
-            throw new IllegalStateException("Se necesitan al menos 2 jugadores.");
-        }
         this.enCurso = true;
         iniciarNuevaRonda();
     }
 
     public void iniciarNuevaRonda(){
         for (IJugador j : jugadores.values()){
-            j.limpiarParaNuevaRonda();
+            j.getAtril().vaciarAtril();
+            j.getMuerto().limpiarMuerto();
         }
         this.mesa = new Mesa(new ArrayList<>(jugadores.values()),this.fichasDelJuego);
-        this.ultimoMensaje = "Comienza la ronda. Turno de " + mesa.getJugadorDeTurno();
-        notificarObservadores(Evento.COMIENZA_RONDA);
+        notificarObservadores(Evento.COMENZO_RONDA);
+    }
+
+    public void usarPrimerTurno(int idJugador){
+        mesa.usarPrimerTurno(idJugador);
+        notificarObservadores(Evento.CAMBIO_MESA);
+    }
+
+    public void descartarPrimerTurno(){
+        mesa.pasoPrimerTurno();
     }
 
     public void robarDePila(int idJugador){
+        if(!mesa.puedeRobar(idJugador)){
+            notificarObservadores(Evento.TURNO_INVALIDO);
+            return;
+        }
+
         Ficha fichaTomada = mesa.robarDePila(idJugador);
-        this.ultimoMensaje = mesa.getJugadorDeTurno().getNombre() + " robo un " + fichaTomada.toString();
-        notificarObservadores(Evento.CAMBIO_ESTADO_TURNO);
+
+        if(fichaTomada != null){
+            notificarObservadores(Evento.CAMBIO_MESA);
+            if(mesa.esPrimerTurno()){
+                notificarObservadores(Evento.PRIMER_TURNO);
+            }
+        } else {
+            notificarObservadores(Evento.PILA_ESTA_VACIA);
+        }
     }
 
     public void tomarPozo(int idJugador){
-        int cantidad = mesa.robarPozo(idJugador);
-        this.ultimoMensaje = mesa.getJugadorDeTurno().getNombre() + " tomo " + cantidad + " ficha(s) del pozo";
-        notificarObservadores(Evento.CAMBIO_ESTADO_TURNO);
+        if(!mesa.puedeRobar(idJugador)){
+            notificarObservadores(Evento.TURNO_INVALIDO);
+            return;
+        }
+        if(mesa.robarPozo(idJugador)){
+            notificarObservadores(Evento.CAMBIO_MESA);
+        } else {
+            notificarObservadores(Evento.POZO_ESTA_VACIO);
+        }
     }
 
     public void bajarJugada(int idJugador, List<Ficha> jugada, boolean esEscalera){
-        mesa.bajarJugada(idJugador,jugada,esEscalera);
-        this.ultimoMensaje = mesa.getJugadorDeTurno().getNombre() + " bajo una jugada.";
-
-        if(mesa.alguienTerminoLaRonda()){
-            finalizarRonda();
+        if(!mesa.puedeJugar(idJugador)){
+            notificarObservadores(Evento.TURNO_INVALIDO);
+            return;
+        }
+        if(mesa.bajarJugada(idJugador,jugada,esEscalera)){
+            if(mesa.terminoLaRonda()){
+                finalizarRonda();
+            } else {
+                notificarObservadores(Evento.CAMBIO_MESA);
+            }
         } else {
-            notificarObservadores(Evento.CAMBIO_MESA);
+            notificarObservadores(Evento.TURNO_INVALIDO);
         }
     }
 
     public void agregarFichaAJugada(int idJugador, int indiceJugada, Ficha ficha){
-        mesa.agregarFichaAJugada(idJugador,indiceJugada,ficha);
-        this.ultimoMensaje = mesa.getJugadorDeTurno().getNombre() + "agrego " + ficha + " a una jugada.";
-
-        if(mesa.alguienTerminoLaRonda()){
-            finalizarRonda();
+        if(!mesa.puedeJugar(idJugador)){
+            notificarObservadores(Evento.TURNO_INVALIDO);
+            return;
+        }
+        if (mesa.agregarFichaAJugada(idJugador,indiceJugada,ficha)){
+            if(mesa.terminoLaRonda()){
+                finalizarRonda();
+            } else {
+                notificarObservadores(Evento.CAMBIO_MESA);
+            }
         } else {
-            notificarObservadores(Evento.CAMBIO_MESA);
+            notificarObservadores(Evento.TURNO_INVALIDO);
         }
     }
 
     public void tirarFicha(int idJugador, Ficha ficha){
-        String quienTiroFicha = jugadores.get(idJugador).getNombre();
-        mesa.tirarFicha(idJugador,ficha);
-
-        if(mesa.alguienTerminoLaRonda()){
-            finalizarRonda();
+        if(mesa.tirarFicha(idJugador,ficha)){
+            if(mesa.terminoLaRonda() || mesa.pilaEstaVacia()){
+                finalizarRonda();
+            } else {
+                notificarObservadores(Evento.CAMBIO_TURNO);
+            }
         } else {
-            this.ultimoMensaje = quienTiroFicha + " tiro un " + ficha;
-            notificarObservadores(Evento.CAMBIO_TURNO);
+            notificarObservadores(Evento.TURNO_INVALIDO);
         }
     }
 
     private void finalizarRonda(){
         for (IJugador j : jugadores.values()){
-            int puntosDeRonda = mesa.calcularPuntosDeRonda(j);
-            j.sumarPuntos(puntosDeRonda);
+            int pts = mesa.calcularPuntosDeRonda(j);
+            puntajes.merge(j.getId(),pts,Integer::sum);
         }
 
-        boolean alguienGano = jugadores.values().stream().anyMatch(j -> j.getPuntaje() >= PUNTAJE_GANADOR);
+        boolean alguienGano = puntajes.values().stream().anyMatch(p -> p >= PUNTAJE_GANADOR);
 
         if(alguienGano){
             this.enCurso = false;
-            this.ultimoMensaje = "Se ha alcanzado el puntaje ganador! (" + PUNTAJE_GANADOR + ").";
             notificarObservadores(Evento.PARTIDA_TERMINADA);
         } else {
-            this.ultimoMensaje = "La ronda ha terminado, se sumaron los puntos.";
             notificarObservadores(Evento.RONDA_TERMINADA);
             iniciarNuevaRonda();
         }
+    }
+
+    public List<Jugada> solicitarJugadasEnMesa(int idJugador){
+        return mesa.getJugadasEnMesaDeJugador(idJugador);
     }
 
     public boolean isEnCurso(){
         return enCurso;
     }
 
-    public String getUltimoMensaje(){
-        return ultimoMensaje;
+    public List<IJugador> getJugadores(){
+        return new ArrayList<>(jugadores.values());
+    }
+
+    public int
+    getPuntajeJugador(int idJugador){
+        return puntajes.get(idJugador);
+    }
+
+    public int getCantidadDeFichasPila(){
+        return mesa.getCantidadDeFichasPila();
+    }
+
+    public List<Ficha> getPozo(){
+        return mesa != null ? mesa.getPozo() : Collections.emptyList();
     }
 
     public IJugador getJugadorDeTurno(){
@@ -138,25 +186,4 @@ public class Partida extends Observable {
     public FaseTurno getFaseTurno(){
         return mesa.getFaseTurno();
     }
-
-    public int cantidadDeFichasEnPila(){
-        return mesa.getCantidadDeFichasPila();
-    }
-
-    public List<Ficha> getPozo(){
-        return mesa.getPozo();
-    }
-
-    public List<IJugador> getJugadores(){
-        return new ArrayList<>(jugadores.values());
-    }
-
-//    public void usarPrimerTurno(Jugador jugador, Ficha fichaTomada){
-//        jugador.descartarFicha(fichaTomada);
-//        mesa.fichaAlPozo(fichaTomada);
-//        Ficha fichaNueva = mesa.robarDePila();
-//        jugador.tomarFicha(fichaNueva);
-//        notificarObservador(Evento.FICHA_TOMADA);
-//        primerTurno = false;
-//    }
 }
