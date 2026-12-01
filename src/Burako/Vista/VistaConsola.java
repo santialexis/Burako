@@ -209,6 +209,7 @@ public class VistaConsola implements IVista{
         }
     }
 
+    @Override
     public void mostrarYProcesarOpcionesPrimerTurno(){
         System.out.println("--- Descartar primera ficha? (Primer turno) ---");
         System.out.println("1. Descartar y tomar otra");
@@ -276,6 +277,29 @@ public class VistaConsola implements IVista{
         System.out.println("-----------------------------------------");
     }
 
+    private void mostrarPuntajes(){
+        String quienCorto = controlador.getJugadorQueCorto();
+
+        System.out.println(quienCorto != null ? "Corto: " + quienCorto : "No hay mas fichas en la pila!");
+        for (String p : controlador.getPuntajes()) {
+            System.out.println(p);
+        }
+    }
+
+    @Override
+    public void mostrarFinDeRonda(){
+        System.out.println("===== FIN DE LA RONDA =====");
+        mostrarPuntajes();
+        System.out.println("Presione ENTER para jugar la siguiente ronda...");
+        continuar();
+    }
+
+    @Override
+    public void mostrarFinDePartida(){
+        mostrarFinDeRonda();
+        System.out.println("===== FIN DE LA PARTIDA =====");
+    }
+
     @Override
     public void mostrarMensaje(String mensaje){
         System.out.println(mensaje);
@@ -284,5 +308,9 @@ public class VistaConsola implements IVista{
     @Override
     public void mostrarError(String mensaje){
         System.out.println("[ERROR]: " + mensaje);
+    }
+
+    private void continuar(){
+        scanner.nextLine();
     }
 }

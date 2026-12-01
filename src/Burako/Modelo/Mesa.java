@@ -223,12 +223,20 @@ public class Mesa {
     }
 
     public boolean terminoLaRonda(){
-        boolean alguienCorto = jugadores.stream().anyMatch(
+        //termina la ronda si alguien corto o si la pila no tiene mas fichas
+        return jugadores.stream().anyMatch(
                 j -> j.getAtril().atrilEstaVacio() &&
                         j.getMuerto().muertoFueTomado() &&
                         jugadorHizoCanasta(j.getId()));
-        //termina la ronda si alguien corto o si la pila no tiene mas fichas
-        return alguienCorto || pila.isEmpty();
+    }
+
+    public IJugador getJugadorQueCorto(){
+        return jugadores.stream()
+                .filter(j -> j.getAtril().atrilEstaVacio() &&
+                        j.getMuerto().muertoFueTomado() &&
+                        jugadorHizoCanasta(j.getId()))
+                .findFirst()
+                .orElse(null);
     }
 
     public boolean pilaEstaVacia(){

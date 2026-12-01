@@ -12,6 +12,8 @@ public interface IVista {
     void mostrarOpcionesDeRobo();
     void mostrarOpcionesDeJuego();
     void mostrarYProcesarOpcionesPrimerTurno();
+    void mostrarFinDeRonda();
+    void mostrarFinDePartida();
     void mostrarMensaje(String m);
     void mostrarError(String e);
 }

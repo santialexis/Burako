@@ -133,16 +133,24 @@ public class Controlador implements IObservador {
                 partida.getJugadores());
     }
 
-    private void mostrarPuntajes() {
-
-    }
-
     public List<Jugada> solicitarJugadasEnMesa(int idJugador){
         return partida.solicitarJugadasEnMesa(idJugador);
     }
 
     public int solicitarIdJugadorDeTurno(){
         return partida.getJugadorDeTurno().getId();
+    }
+
+    public String getJugadorQueCorto(){
+        return partida.getJugadorQueCorto();
+    }
+
+    public List<String> getPuntajes() {
+        List<String> jugadoresYPuntos = new ArrayList<>();
+        for (IJugador j : partida.getJugadores()) {
+            jugadoresYPuntos.add(j.getNombre() + ": " + partida.getPuntajeJugador(j.getId()) + " pts");
+        }
+        return jugadoresYPuntos;
     }
 
     @Override
@@ -180,13 +188,11 @@ public class Controlador implements IObservador {
                 break;
 
             case RONDA_TERMINADA:
-                //vista.mostrarFinDeRonda();
-                mostrarPuntajes();
+                vista.mostrarFinDeRonda();
                 break;
 
             case PARTIDA_TERMINADA:
-                //vista.mostrarFinDePartida();
-                mostrarPuntajes();
+                vista.mostrarFinDePartida();
                 vista.detenerVista();
                 break;
         }

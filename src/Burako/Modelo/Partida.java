@@ -7,6 +7,7 @@ import java.util.*;
 public class Partida extends Observable {
     private final Map<Integer, IJugador> jugadores;
     private final Map<Integer, Integer> puntajes;
+    private final Map<Integer, Integer> puntosUltimaRonda = new HashMap<>();
     private final List<Ficha> fichasDelJuego;
     private Mesa mesa;
     private boolean enCurso;
@@ -105,7 +106,7 @@ public class Partida extends Observable {
                 notificarObservadores(Evento.CAMBIO_MESA);
             }
         } else {
-            notificarObservadores(Evento.TURNO_INVALIDO);
+            notificarObservadores(Evento.JUGADA_INVALIDA);
         }
     }
 
@@ -121,11 +122,15 @@ public class Partida extends Observable {
                 notificarObservadores(Evento.CAMBIO_MESA);
             }
         } else {
-            notificarObservadores(Evento.TURNO_INVALIDO);
+            notificarObservadores(Evento.JUGADA_INVALIDA);
         }
     }
 
     public void tirarFicha(int idJugador, Ficha ficha){
+        if(!mesa.puedeJugar(idJugador)){
+            notificarObservadores(Evento.TURNO_INVALIDO);
+            return;
+        }
         if(mesa.tirarFicha(idJugador,ficha)){
             if(mesa.terminoLaRonda() || mesa.pilaEstaVacia()){
                 finalizarRonda();
@@ -133,13 +138,15 @@ public class Partida extends Observable {
                 notificarObservadores(Evento.CAMBIO_TURNO);
             }
         } else {
-            notificarObservadores(Evento.TURNO_INVALIDO);
+            notificarObservadores(Evento.JUGADA_INVALIDA);
         }
     }
 
     private void finalizarRonda(){
+        puntosUltimaRonda.clear();
         for (IJugador j : jugadores.values()){
             int pts = mesa.calcularPuntosDeRonda(j);
+            puntosUltimaRonda.put(j.getId(),pts);
             puntajes.merge(j.getId(),pts,Integer::sum);
         }
 
@@ -166,8 +173,7 @@ public class Partida extends Observable {
         return new ArrayList<>(jugadores.values());
     }
 
-    public int
-    getPuntajeJugador(int idJugador){
+    public int getPuntajeJugador(int idJugador){
         return puntajes.get(idJugador);
     }
 
@@ -185,5 +191,10 @@ public class Partida extends Observable {
 
     public FaseTurno getFaseTurno(){
         return mesa.getFaseTurno();
+    }
+
+    public String getJugadorQueCorto() {
+        IJugador corto = mesa != null ? mesa.getJugadorQueCorto() : null;
+        return corto != null ? corto.getNombre() : null;
     }
 }
